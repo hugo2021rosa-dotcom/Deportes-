@@ -24,6 +24,11 @@ aside button{display:flex;align-items:center;gap:12px;width:100%;text-align:left
 aside button span{font-size:1.35rem;width:28px;text-align:center}
 aside button:hover{background:var(--soft)}
 aside button.on{background:var(--soft);color:var(--blue);font-weight:700;box-shadow:inset 4px 0 0 var(--org)}
+#cuenta{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px;font-size:.85rem;color:var(--mut)}
+#cuenta b{color:var(--txt);word-break:break-all}
+#cuenta button{justify-content:center;min-height:44px}
+#cuenta .login{background:linear-gradient(90deg,var(--blue),var(--org));color:#fff;font-weight:600}
+#cuenta .out{border:1px solid var(--line)}
 #scrim{position:fixed;inset:0;background:#1d2b4a55;z-index:9;display:none}
 #scrim.open{display:block}
 main{max-width:640px;margin:0 auto;padding:0 14px 40px}
@@ -69,6 +74,7 @@ section{display:none}section.on{display:block}
  <button data-s="hec"><span>✅</span>Hechas</button>
  <button data-s="rec"><span>🏆</span>Récords</button>
  <button data-s="dis"><span>📏</span>Distancias</button>
+ <div id="cuenta"></div>
 </aside>
 <div id="scrim"></div>
 <header><button id="menu" aria-label="Abrir menú" aria-expanded="false">☰</button><h1 id="ttl">Carreras</h1></header>
@@ -142,7 +148,9 @@ let db=load();
 let per='all',d1='',d2='';
 function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d)return d}catch(e){}
  return {prox:[],dor:[],hec:[],dis:base,rec:{}}}
-function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}}
+function save(){try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}if(window.cloudSave)cloudSave(db)}
+function setDb(d){db=d;try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}render()}
+window.getDb=()=>db;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -159,7 +167,7 @@ function toggle(o){side.classList.toggle('open',o);scrim.classList.toggle('open'
 menu.onclick=()=>toggle(!side.classList.contains('open'));
 scrim.onclick=()=>toggle(false);
 document.addEventListener('keydown',e=>{if(e.key=='Escape')toggle(false)});
-side.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+side.onclick=e=>{const b=e.target.closest('button[data-s]');if(!b)return;
  document.querySelectorAll('aside button,section').forEach(x=>x.classList.remove('on'));
  b.classList.add('on');$('#s-'+b.dataset.s).classList.add('on');
  $('#ttl').textContent=b.textContent.trim();toggle(false);scrollTo(0,0)};
@@ -233,5 +241,6 @@ function render(){
 render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script type="module" src="firebase-sync.js"></script>
 </body>
 </html>
