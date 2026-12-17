@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deportes</title>
+<meta name="theme-color" content="#ff6a1a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--tx:#1b2433;--mut:#6b7686;--or:#ff6a1a;--bl:#1e7bff;--br:#e3e8f0}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));background:linear-gradient(90deg,var(--or),var(--bl));color:#fff}
+header button{background:none;border:0;color:#fff;font-size:28px;line-height:1;padding:4px 8px}
+header h1{font-size:1.2rem;margin:0}
+#overlay{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#overlay.on{opacity:1;pointer-events:auto}
+nav{position:fixed;top:0;bottom:0;left:0;width:260px;max-width:80%;background:var(--card);z-index:10;transform:translateX(-105%);transition:.25s;padding-top:env(safe-area-inset-top);box-shadow:2px 0 12px #0003}
+nav.on{transform:none}
+.logo{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--br);font-weight:700;font-size:1.1rem}
+.logo img{width:44px;height:44px;border-radius:12px}
+nav a{display:block;padding:15px 18px;color:var(--tx);text-decoration:none;font-weight:600;border-left:4px solid transparent}
+nav a.act{background:#fff3ec;border-left-color:var(--or);color:var(--or)}
+main{padding:14px;max-width:640px;margin:auto;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:14px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:1.1rem}
+label{display:block;font-size:.8rem;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10px;font-size:1rem;background:#fff;color:var(--tx)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:1rem;color:var(--tx)}
+.chk input{width:22px;height:22px}
+.btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--or);color:#fff;font-size:1rem;font-weight:700}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--br)}
+.item:first-child{border-top:0}
+.item b{display:block}.item small{color:var(--mut)}
+.item .acts{display:flex;gap:6px;flex-shrink:0}
+.mini{border:1px solid var(--br);background:#fff;border-radius:8px;padding:7px 10px;font-size:.85rem}
+.mini.ok{color:#0a8a4a;border-color:#0a8a4a}.mini.del{color:#d33}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.stat{background:linear-gradient(135deg,#fff3ec,#eaf2ff);border-radius:14px;padding:12px 6px;text-align:center}
+.stat b{display:block;font-size:1.15rem;color:var(--or)}.stat small{color:var(--mut);font-size:.72rem}
+.empty{color:var(--mut);text-align:center;padding:14px}
+#custom{display:none}
+</style>
+</head>
+<body>
+<header><button id="menu" aria-label="Menú">☰</button><h1 id="titulo">Carreras</h1></header>
+<div id="overlay"></div>
+<nav id="nav">
+  <div class="logo"><img src="icon-192.png" alt=""><span>Deportes</span></div>
+  <a href="#carreras" data-s="carreras">🏁 Carreras</a>
+  <a href="#hechas" data-s="hechas">✅ Carreras hechas</a>
+</nav>
+<main>
+<section id="carreras">
+  <div class="card">
+    <h2>Añadir carrera</h2>
+    <label>Nombre</label><input id="c-nombre" placeholder="Nombre de la carrera">
+    <div class="row"><div><label>Fecha</label><input id="c-fecha" type="date"></div><div><label>Hora de salida</label><input id="c-hora" type="time"></div></div>
+    <div class="row"><div><label>Distancia (km)</label><input id="c-dist" type="number" step="0.01" inputmode="decimal"></div></div>
+    <label>Sale de</label><input id="c-lugar" placeholder="Lugar de salida">
+    <label class="chk"><input type="checkbox" id="c-hecha"> Carrera hecha</label>
+    <div id="c-tiempo" style="display:none"><label>Tiempo que hiciste</label>
+      <div class="row"><input id="c-h" type="number" min="0" placeholder="h" inputmode="numeric"><input id="c-m" type="number" min="0" max="59" placeholder="min" inputmode="numeric"><input id="c-s" type="number" min="0" max="59" placeholder="s" inputmode="numeric"></div></div>
+    <button class="btn" id="c-add">Guardar</button>
+  </div>
+  <div class="card"><h2>Próximas carreras</h2><div id="c-lista"></div></div>
+</section>
+
+<section id="hechas">
+  <div class="card">
+    <h2>Añadir carrera hecha</h2>
+    <label>Nombre</label><input id="h-nombre" placeholder="Nombre de la carrera">
+    <div class="row"><div><label>Día</label><input id="h-fecha" type="date"></div><div><label>Distancia (km)</label><input id="h-dist" type="number" step="0.01" inputmode="decimal"></div></div>
+    <label>Tiempo</label>
+    <div class="row"><input id="h-h" type="number" min="0" placeholder="h" inputmode="numeric"><input id="h-m" type="number" min="0" max="59" placeholder="min" inputmode="numeric"><input id="h-s" type="number" min="0" max="59" placeholder="s" inputmode="numeric"></div>
+    <button class="btn" id="h-add">Guardar</button>
+  </div>
+  <div class="card">
+    <h2>Mis carreras</h2>
+    <label style="margin-top:0">Periodo</label>
+    <select id="f-per"><option value="todo">Todo el tiempo</option><option value="ant">Año anterior</option><option value="cus">Personalizado</option></select>
+    <div id="custom" class="row"><div><label>Desde</label><input type="date" id="f-ini"></div><div><label>Hasta</label><input type="date" id="f-fin"></div></div>
+    <div class="stats"><div class="stat"><b id="s-n">0</b><small>Carreras</small></div><div class="stat"><b id="s-d">0</b><small>Km totales</small></div><div class="stat"><b id="s-t">0:00:00</b><small>Tiempo total</small></div></div>
+    <div id="h-lista"></div>
+  </div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
+let proximas=load('dep_proximas'), hechas=load('dep_hechas');
+const save=()=>{try{localStorage.setItem('dep_proximas',JSON.stringify(proximas));localStorage.setItem('dep_hechas',JSON.stringify(hechas))}catch(e){}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtT=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.round(s%60);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+const fmtF=d=>d?d.split('-').reverse().join('/'):'';
+const secs=(h,m,s)=>(+$(h).value||0)*3600+(+$(m).value||0)*60+(+$(s).value||0);
+const nav=$('nav'),ov=$('overlay');
+function menu(o){nav.classList.toggle('on',o);ov.classList.toggle('on',o)}
+$('menu').onclick=()=>menu(true);ov.onclick=()=>menu(false);
+function show(s){
+  if(!['carreras','hechas'].includes(s))s='carreras';
+  document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('act',a.dataset.s===s));
+  $('titulo').textContent=s==='carreras'?'Carreras':'Carreras hechas';menu(false);
+}
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+$('c-hecha').onchange=e=>$('c-tiempo').style.display=e.target.checked?'block':'none';
+$('f-per').onchange=()=>{$('custom').style.display=$('f-per').value==='cus'?'flex':'none';renderH()};
+$('f-ini').onchange=$('f-fin').onchange=renderH;
+
+$('c-add').onclick=()=>{
+  const nombre=$('c-nombre').value.trim(),fecha=$('c-fecha').value;
+  if(!nombre||!fecha){alert('Pon al menos nombre y fecha');return}
+  const dist=+$('c-dist').value||0;
+  if($('c-hecha').checked){
+    hechas.push({id:uid(),nombre,fecha,dist,tiempo:secs('c-h','c-m','c-s')});
+  }else{
+    proximas.push({id:uid(),nombre,fecha,hora:$('c-hora').value,dist,lugar:$('c-lugar').value.trim()});
+  }
+  save();['c-nombre','c-fecha','c-hora','c-dist','c-lugar','c-h','c-m','c-s'].forEach(i=>$(i).value='');
+  $('c-hecha').checked=false;$('c-tiempo').style.display='none';renderC();renderH();
+};
+$('h-add').onclick=()=>{
+  const nombre=$('h-nombre').value.trim(),fecha=$('h-fecha').value;
+  if(!nombre||!fecha){alert('Pon al menos nombre y día');return}
+  hechas.push({id:uid(),nombre,fecha,dist:+$('h-dist').value||0,tiempo:secs('h-h','h-m','h-s')});
+  save();['h-nombre','h-fecha','h-dist','h-h','h-m','h-s'].forEach(i=>$(i).value='');renderH();
+};
+function renderC(){
+  const l=[...proximas].sort((a,b)=>(a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||'')));
+  $('c-lista').innerHTML=l.length?l.map(c=>`<div class="item"><div><b>${esc(c.nombre)}</b><small>${fmtF(c.fecha)}${c.hora?' · '+c.hora:''} · ${c.dist} km${c.lugar?' · '+esc(c.lugar):''}</small></div><div class="acts"><button class="mini ok" data-hecha="${c.id}">Hecha</button><button class="mini del" data-delc="${c.id}">✕</button></div></div>`).join(''):'<div class="empty">Aún no hay carreras</div>';
+}
+function renderH(){
+  const per=$('f-per').value,y=new Date().getFullYear();
+  let l=hechas.filter(h=>{
+    if(per==='ant')return h.fecha.startsWith(String(y-1));
+    if(per==='cus'){const a=$('f-ini').value,b=$('f-fin').value;return(!a||h.fecha>=a)&&(!b||h.fecha<=b)}
+    return true;
+  }).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  $('s-n').textContent=l.length;
+  $('s-d').textContent=(Math.round(l.reduce((t,h)=>t+h.dist,0)*100)/100);
+  $('s-t').textContent=fmtT(l.reduce((t,h)=>t+h.tiempo,0));
+  $('h-lista').innerHTML=l.length?l.map(h=>`<div class="item"><div><b>${esc(h.nombre)}</b><small>${fmtF(h.fecha)} · ${h.dist} km · ${fmtT(h.tiempo)}</small></div><div class="acts"><button class="mini del" data-delh="${h.id}">✕</button></div></div>`).join(''):'<div class="empty">No hay carreras en este periodo</div>';
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.delc){if(confirm('¿Borrar carrera?')){proximas=proximas.filter(x=>x.id!==t.dataset.delc);save();renderC()}}
+  if(t.dataset.delh){if(confirm('¿Borrar carrera hecha?')){hechas=hechas.filter(x=>x.id!==t.dataset.delh);save();renderH()}}
+  if(t.dataset.hecha){
+    const c=proximas.find(x=>x.id===t.dataset.hecha);
+    const r=prompt('Tiempo que hiciste (h:mm:ss)','0:00:00');if(r===null)return;
+    const p=r.split(':').map(Number).filter(n=>!isNaN(n));let s=0;p.forEach(n=>s=s*60+n);
+    hechas.push({id:uid(),nombre:c.nombre,fecha:c.fecha,dist:c.dist,tiempo:s});
+    proximas=proximas.filter(x=>x.id!==c.id);save();renderC();renderH();
+  }
+});
+document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>menu(false)));
+renderC();renderH();show(location.hash.slice(1));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
