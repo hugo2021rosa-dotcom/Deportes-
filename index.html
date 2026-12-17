@@ -44,6 +44,7 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
 .stat b{display:block;font-size:1.15rem;color:var(--or)}.stat small{color:var(--mut);font-size:.72rem}
 .empty{color:var(--mut);text-align:center;padding:14px}
 #custom{display:none}
+#login{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}#login.on{display:flex}#login .card{width:100%;max-width:380px}
 </style>
 </head>
 <body>
@@ -71,6 +72,7 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
 </section>
 
 <section id="hechas">
+  <div class="card" id="imp" style="display:none"><h2>Importar mis carreras</h2><div style="color:var(--mut);font-size:.9rem">Carga las 12 carreras de la app antigua. Solo hace falta pulsarlo una vez.</div><button class="btn" id="imp-btn">Importar 12 carreras</button></div>
   <div class="card">
     <h2>Añadir carrera hecha</h2>
     <label>Nombre</label><input id="h-nombre" placeholder="Nombre de la carrera">
@@ -89,23 +91,61 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
   </div>
 </section>
 </main>
-<script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {firebaseConfig} from "./firebase-config.js";
+const app=initializeApp(firebaseConfig);
+const db=initializeFirestore(app,{localCache:persistentLocalCache()});
 const $=id=>document.getElementById(id);
-const load=k=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}};
-let proximas=load('dep_proximas'), hechas=load('dep_hechas');
-const save=()=>{try{localStorage.setItem('dep_proximas',JSON.stringify(proximas));localStorage.setItem('dep_hechas',JSON.stringify(hechas))}catch(e){}};
+let proximas=[],hechas=[];const uidU='principal';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtT=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.round(s%60);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
 const fmtF=d=>d?d.split('-').reverse().join('/'):'';
 const secs=(h,m,s)=>(+$(h).value||0)*3600+(+$(m).value||0)*60+(+$(s).value||0);
+const ref=(col,id)=>doc(db,'deportes',uidU,col,id);
+const put=(col,o)=>setDoc(ref(col,o.id),o).catch(e=>alert('No se pudo guardar: '+e.code));
+const del=(col,id)=>deleteDoc(ref(col,id)).catch(e=>alert('No se pudo borrar: '+e.code));
+
+onSnapshot(collection(db,'deportes',uidU,'proximas'),s=>{proximas=s.docs.map(d=>d.data());renderC()});
+onSnapshot(collection(db,'deportes',uidU,'hechas'),s=>{hechas=s.docs.map(d=>d.data());renderH()});
+
+
+const IMP=[
+["Media maratón Sevilla",21,"2026-12-13","1:31:35"],
+["Carrera vertical torre Sevilla",0.53,"2026-11-28","0:07:35"],
+["Doñana trail maratón",68,"2026-11-07","8:18:42"],
+["Casco antiguo",10,"2026-10-18","0:41:44"],
+["Nervion- San pablo",10,"2026-10-04","0:39:38"],
+["Noche de san juan",5,"2026-06-19","0:19:48"],
+["Parque María luisa",10,"2026-05-10","0:40:36"],
+["Cerro amate",10,"2026-04-12","0:41:06"],
+["Torre Sevilla",10,"2026-03-15","0:41:09"],
+["María del Carmen Maldonado (día de la mujer)",8.5,"2026-03-08","0:35:19"],
+["5k breakfast run",5,"2026-02-14","0:20:13"],
+["Media maratón Cross puebla del rio",21,"2026-01-18","1:52:48"]];
+let impHecho=false;try{impHecho=localStorage.getItem('dep_imp')==='1'}catch(e){}
+if(!impHecho)$('imp').style.display='block';
+$('imp-btn').onclick=async()=>{
+  try{
+    await Promise.all(IMP.map((r,i)=>{
+      let s=0;r[3].split(':').forEach(n=>s=s*60+Number(n));
+      const id='imp-'+(i+1);
+      return setDoc(ref('hechas',id),{id,nombre:r[0],dist:r[1],fecha:r[2],tiempo:s});
+    }));
+    try{localStorage.setItem('dep_imp','1')}catch(e){}
+    $('imp').style.display='none';
+  }catch(e){alert('No se pudo importar: '+e.code)}
+};
+
 const nav=$('nav'),ov=$('overlay');
 function menu(o){nav.classList.toggle('on',o);ov.classList.toggle('on',o)}
 $('menu').onclick=()=>menu(true);ov.onclick=()=>menu(false);
 function show(s){
   if(!['carreras','hechas'].includes(s))s='carreras';
   document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('act',a.dataset.s===s));
+  document.querySelectorAll('nav a[data-s]').forEach(a=>a.classList.toggle('act',a.dataset.s===s));
   $('titulo').textContent=s==='carreras'?'Carreras':'Carreras hechas';menu(false);
 }
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -116,20 +156,17 @@ $('f-ini').onchange=$('f-fin').onchange=renderH;
 $('c-add').onclick=()=>{
   const nombre=$('c-nombre').value.trim(),fecha=$('c-fecha').value;
   if(!nombre||!fecha){alert('Pon al menos nombre y fecha');return}
-  const dist=+$('c-dist').value||0;
-  if($('c-hecha').checked){
-    hechas.push({id:uid(),nombre,fecha,dist,tiempo:secs('c-h','c-m','c-s')});
-  }else{
-    proximas.push({id:uid(),nombre,fecha,hora:$('c-hora').value,dist,lugar:$('c-lugar').value.trim()});
-  }
-  save();['c-nombre','c-fecha','c-hora','c-dist','c-lugar','c-h','c-m','c-s'].forEach(i=>$(i).value='');
-  $('c-hecha').checked=false;$('c-tiempo').style.display='none';renderC();renderH();
+  const dist=+$('c-dist').value||0,id=uid();
+  if($('c-hecha').checked)put('hechas',{id,nombre,fecha,dist,tiempo:secs('c-h','c-m','c-s')});
+  else put('proximas',{id,nombre,fecha,hora:$('c-hora').value,dist,lugar:$('c-lugar').value.trim()});
+  ['c-nombre','c-fecha','c-hora','c-dist','c-lugar','c-h','c-m','c-s'].forEach(i=>$(i).value='');
+  $('c-hecha').checked=false;$('c-tiempo').style.display='none';
 };
 $('h-add').onclick=()=>{
   const nombre=$('h-nombre').value.trim(),fecha=$('h-fecha').value;
   if(!nombre||!fecha){alert('Pon al menos nombre y día');return}
-  hechas.push({id:uid(),nombre,fecha,dist:+$('h-dist').value||0,tiempo:secs('h-h','h-m','h-s')});
-  save();['h-nombre','h-fecha','h-dist','h-h','h-m','h-s'].forEach(i=>$(i).value='');renderH();
+  put('hechas',{id:uid(),nombre,fecha,dist:+$('h-dist').value||0,tiempo:secs('h-h','h-m','h-s')});
+  ['h-nombre','h-fecha','h-dist','h-h','h-m','h-s'].forEach(i=>$(i).value='');
 };
 function renderC(){
   const l=[...proximas].sort((a,b)=>(a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||'')));
@@ -149,14 +186,13 @@ function renderH(){
 }
 document.addEventListener('click',e=>{
   const t=e.target;
-  if(t.dataset.delc){if(confirm('¿Borrar carrera?')){proximas=proximas.filter(x=>x.id!==t.dataset.delc);save();renderC()}}
-  if(t.dataset.delh){if(confirm('¿Borrar carrera hecha?')){hechas=hechas.filter(x=>x.id!==t.dataset.delh);save();renderH()}}
+  if(t.dataset.delc&&confirm('¿Borrar carrera?'))del('proximas',t.dataset.delc);
+  if(t.dataset.delh&&confirm('¿Borrar carrera hecha?'))del('hechas',t.dataset.delh);
   if(t.dataset.hecha){
-    const c=proximas.find(x=>x.id===t.dataset.hecha);
+    const c=proximas.find(x=>x.id===t.dataset.hecha);if(!c)return;
     const r=prompt('Tiempo que hiciste (h:mm:ss)','0:00:00');if(r===null)return;
-    const p=r.split(':').map(Number).filter(n=>!isNaN(n));let s=0;p.forEach(n=>s=s*60+n);
-    hechas.push({id:uid(),nombre:c.nombre,fecha:c.fecha,dist:c.dist,tiempo:s});
-    proximas=proximas.filter(x=>x.id!==c.id);save();renderC();renderH();
+    let s=0;r.split(':').map(Number).filter(n=>!isNaN(n)).forEach(n=>s=s*60+n);
+    put('hechas',{id:c.id,nombre:c.nombre,fecha:c.fecha,dist:c.dist,tiempo:s});del('proximas',c.id);
   }
 });
 document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>menu(false)));
