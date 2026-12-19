@@ -44,6 +44,10 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
 .stat b{display:block;font-size:1.15rem;color:var(--or)}.stat small{color:var(--mut);font-size:.72rem}
 .empty{color:var(--mut);text-align:center;padding:14px}
 #custom{display:none}
+textarea{width:100%;padding:11px;border:1px solid var(--br);border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--tx);resize:vertical}
+.rec{padding:12px 0;border-top:1px solid var(--br)}.rec:first-of-type{border-top:0}
+.rec>b{display:block;color:var(--or);margin-bottom:6px}
+.ok-msg{color:var(--mut);font-size:.8rem;text-align:right;min-height:1em;margin-top:6px}
 #login{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}#login.on{display:flex}#login .card{width:100%;max-width:380px}
 </style>
 </head>
@@ -54,6 +58,9 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
   <div class="logo"><img src="icon-192.png" alt=""><span>Deportes</span></div>
   <a href="#carreras" data-s="carreras">🏁 Carreras</a>
   <a href="#hechas" data-s="hechas">✅ Carreras hechas</a>
+  <a href="#inscripciones" data-s="inscripciones">📝 Inscripciones futuras</a>
+  <a href="#records" data-s="records">🏆 Récords</a>
+  <a href="#propositos" data-s="propositos">🎯 Propósitos del año</a>
 </nav>
 <main>
 <section id="carreras">
@@ -90,6 +97,34 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
     <div id="h-lista"></div>
   </div>
 </section>
+<section id="inscripciones">
+  <div class="card">
+    <h2>Añadir inscripción futura</h2>
+    <label>Nombre de la carrera</label><input id="i-nombre" placeholder="Nombre de la carrera">
+    <label>Fecha de la carrera (escríbela a mano)</label><input id="i-fecha" placeholder="Ej: 15 de marzo de 2027">
+    <div class="row"><div><label>Inscripción abre</label><input id="i-ini" type="date"></div><div><label>Inscripción cierra</label><input id="i-fin" type="date"></div></div>
+    <label>Notas</label><textarea id="i-notas" rows="3" placeholder="Precio, web, distancias..."></textarea>
+    <button class="btn" id="i-add">Guardar</button>
+  </div>
+  <div class="card"><h2>Inscripciones futuras</h2><div id="i-lista"></div></div>
+</section>
+
+<section id="records">
+  <div class="card">
+    <h2>Mis récords</h2>
+    <div id="r-lista"></div>
+    <button class="btn" id="r-save">Guardar récords</button>
+    <div class="ok-msg" id="r-msg"></div>
+  </div>
+</section>
+
+<section id="propositos">
+  <div class="card">
+    <h2>Propósitos del año</h2>
+    <textarea id="p-txt" rows="16" placeholder="Escribe lo que quieras: en esta carrera hay clase tal, en esta otra tal..."></textarea>
+    <div class="ok-msg" id="p-msg"></div>
+  </div>
+</section>
 </main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -98,7 +133,7 @@ import {firebaseConfig} from "./firebase-config.js";
 const app=initializeApp(firebaseConfig);
 const db=initializeFirestore(app,{localCache:persistentLocalCache()});
 const $=id=>document.getElementById(id);
-let proximas=[],hechas=[];const uidU='principal';
+let proximas=[],hechas=[],inscr=[];const uidU='principal';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtT=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.round(s%60);return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
@@ -111,6 +146,49 @@ const del=(col,id)=>deleteDoc(ref(col,id)).catch(e=>alert('No se pudo borrar: '+
 onSnapshot(collection(db,'deportes',uidU,'proximas'),s=>{proximas=s.docs.map(d=>d.data());renderC()});
 onSnapshot(collection(db,'deportes',uidU,'hechas'),s=>{hechas=s.docs.map(d=>d.data());renderH()});
 
+onSnapshot(collection(db,'deportes',uidU,'inscripciones'),s=>{inscr=s.docs.map(d=>d.data());renderI()});
+
+const DIST=[['1k','1 km'],['5k','5 km'],['10k','10 km'],['21k','Media maratón'],['42k','Maratón']];
+let recs={};
+$('r-lista').innerHTML=DIST.map(([k,n])=>`<div class="rec"><b>${n}</b><div class="row"><input id="r-${k}-h" type="number" min="0" placeholder="h" inputmode="numeric"><input id="r-${k}-m" type="number" min="0" max="59" placeholder="min" inputmode="numeric"><input id="r-${k}-s" type="number" min="0" max="59" placeholder="s" inputmode="numeric"></div><label>Carrera / fecha</label><input id="r-${k}-n" placeholder="Dónde y cuándo lo hiciste"></div>`).join('');
+onSnapshot(doc(db,'deportes',uidU,'datos','records'),d=>{
+  recs=d.exists()?d.data():{};
+  DIST.forEach(([k])=>{
+    const r=recs[k]||{},t=r.t||0;
+    $('r-'+k+'-h').value=t?Math.floor(t/3600):'';
+    $('r-'+k+'-m').value=t?Math.floor(t%3600/60):'';
+    $('r-'+k+'-s').value=t?Math.round(t%60):'';
+    $('r-'+k+'-n').value=r.n||'';
+  });
+});
+$('r-save').onclick=async()=>{
+  const o={id:'records'};
+  DIST.forEach(([k])=>{o[k]={t:secs('r-'+k+'-h','r-'+k+'-m','r-'+k+'-s'),n:$('r-'+k+'-n').value.trim()}});
+  try{await setDoc(ref('datos','records'),o);$('r-msg').textContent='Guardado ✓'}catch(e){alert('No se pudo guardar: '+e.code)}
+  setTimeout(()=>$('r-msg').textContent='',2000);
+};
+
+let pTimer;
+onSnapshot(doc(db,'deportes',uidU,'datos','propositos'),d=>{
+  if(document.activeElement!==$('p-txt'))$('p-txt').value=d.exists()?(d.data().texto||''):'';
+});
+$('p-txt').oninput=()=>{
+  $('p-msg').textContent='Escribiendo...';clearTimeout(pTimer);
+  pTimer=setTimeout(()=>setDoc(ref('datos','propositos'),{id:'propositos',texto:$('p-txt').value}).then(()=>$('p-msg').textContent='Guardado ✓').catch(e=>{$('p-msg').textContent='';alert('No se pudo guardar: '+e.code)}),800);
+};
+
+$('i-add').onclick=()=>{
+  const nombre=$('i-nombre').value.trim();
+  if(!nombre){alert('Pon al menos el nombre');return}
+  put('inscripciones',{id:uid(),nombre,fecha:$('i-fecha').value.trim(),ini:$('i-ini').value,fin:$('i-fin').value,notas:$('i-notas').value.trim()});
+  ['i-nombre','i-fecha','i-ini','i-fin','i-notas'].forEach(i=>$(i).value='');
+};
+function renderI(){
+  const l=[...inscr].sort((a,b)=>(a.ini||'9999').localeCompare(b.ini||'9999'));
+  $('i-lista').innerHTML=l.length?l.map(c=>{
+    const rango=c.ini||c.fin?'Inscripción: '+(c.ini?fmtF(c.ini):'?')+' → '+(c.fin?fmtF(c.fin):'?'):'';
+    return `<div class="item"><div><b>${esc(c.nombre)}</b><small>${[c.fecha?esc(c.fecha):'',rango].filter(Boolean).join(' · ')}</small>${c.notas?`<small>${esc(c.notas)}</small>`:''}</div><div class="acts"><button class="mini del" data-deli="${c.id}">✕</button></div></div>`}).join(''):'<div class="empty">Aún no hay inscripciones</div>';
+}
 
 const IMP=[
 ["Media maratón Sevilla",21,"2026-12-13","1:31:35"],
@@ -143,10 +221,11 @@ const nav=$('nav'),ov=$('overlay');
 function menu(o){nav.classList.toggle('on',o);ov.classList.toggle('on',o)}
 $('menu').onclick=()=>menu(true);ov.onclick=()=>menu(false);
 function show(s){
-  if(!['carreras','hechas'].includes(s))s='carreras';
+  const T={carreras:'Carreras',hechas:'Carreras hechas',inscripciones:'Inscripciones futuras',records:'Récords',propositos:'Propósitos del año'};
+  if(!T[s])s='carreras';
   document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
   document.querySelectorAll('nav a[data-s]').forEach(a=>a.classList.toggle('act',a.dataset.s===s));
-  $('titulo').textContent=s==='carreras'?'Carreras':'Carreras hechas';menu(false);
+  $('titulo').textContent=T[s];menu(false);
 }
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 $('c-hecha').onchange=e=>$('c-tiempo').style.display=e.target.checked?'block':'none';
@@ -187,6 +266,7 @@ function renderH(){
 document.addEventListener('click',e=>{
   const t=e.target;
   if(t.dataset.delc&&confirm('¿Borrar carrera?'))del('proximas',t.dataset.delc);
+  if(t.dataset.deli&&confirm('¿Borrar inscripción?'))del('inscripciones',t.dataset.deli);
   if(t.dataset.delh&&confirm('¿Borrar carrera hecha?'))del('hechas',t.dataset.delh);
   if(t.dataset.hecha){
     const c=proximas.find(x=>x.id===t.dataset.hecha);if(!c)return;
@@ -196,7 +276,7 @@ document.addEventListener('click',e=>{
   }
 });
 document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>menu(false)));
-renderC();renderH();show(location.hash.slice(1));
+renderC();renderH();renderI();show(location.hash.slice(1));
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
