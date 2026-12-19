@@ -150,20 +150,21 @@ onSnapshot(collection(db,'deportes',uidU,'inscripciones'),s=>{inscr=s.docs.map(d
 
 const DIST=[['1k','1 km'],['5k','5 km'],['10k','10 km'],['21k','Media maratón'],['42k','Maratón']];
 let recs={};
-$('r-lista').innerHTML=DIST.map(([k,n])=>`<div class="rec"><b>${n}</b><div class="row"><input id="r-${k}-h" type="number" min="0" placeholder="h" inputmode="numeric"><input id="r-${k}-m" type="number" min="0" max="59" placeholder="min" inputmode="numeric"><input id="r-${k}-s" type="number" min="0" max="59" placeholder="s" inputmode="numeric"></div><label>Carrera / fecha</label><input id="r-${k}-n" placeholder="Dónde y cuándo lo hiciste"></div>`).join('');
+const catDist=d=>d>=0.95&&d<=1.05?'1k':d>=4.9&&d<=5.1?'5k':d>=9.9&&d<=10.1?'10k':d>=21&&d<=21.2?'21k':d>=42&&d<=42.3?'42k':null;
+$('r-lista').innerHTML=DIST.map(([k,n])=>`<div class="rec"><b>${n}</b><div class="row"><input id="r-${k}-h" type="number" min="0" placeholder="h" inputmode="numeric"><input id="r-${k}-m" type="number" min="0" max="59" placeholder="min" inputmode="numeric"><input id="r-${k}-s" type="number" min="0" max="59" placeholder="s" inputmode="numeric"></div></div>`).join('');
 onSnapshot(doc(db,'deportes',uidU,'datos','records'),d=>{
-  recs=d.exists()?d.data():{};
+  recs=d.exists()?d.data():{};renderH();
   DIST.forEach(([k])=>{
     const r=recs[k]||{},t=r.t||0;
     $('r-'+k+'-h').value=t?Math.floor(t/3600):'';
     $('r-'+k+'-m').value=t?Math.floor(t%3600/60):'';
     $('r-'+k+'-s').value=t?Math.round(t%60):'';
-    $('r-'+k+'-n').value=r.n||'';
   });
 });
 $('r-save').onclick=async()=>{
   const o={id:'records'};
-  DIST.forEach(([k])=>{o[k]={t:secs('r-'+k+'-h','r-'+k+'-m','r-'+k+'-s'),n:$('r-'+k+'-n').value.trim()}});
+  DIST.forEach(([k])=>{const t=secs('r-'+k+'-h','r-'+k+'-m','r-'+k+'-s'),a=recs[k]||{};o[k]=t===a.t?{t,rid:a.rid||''}:{t,rid:''}});
+  recs=o;
   try{await setDoc(ref('datos','records'),o);$('r-msg').textContent='Guardado ✓'}catch(e){alert('No se pudo guardar: '+e.code)}
   setTimeout(()=>$('r-msg').textContent='',2000);
 };
@@ -261,12 +262,19 @@ function renderH(){
   $('s-n').textContent=l.length;
   $('s-d').textContent=(Math.round(l.reduce((t,h)=>t+h.dist,0)*100)/100);
   $('s-t').textContent=fmtT(l.reduce((t,h)=>t+h.tiempo,0));
-  $('h-lista').innerHTML=l.length?l.map(h=>`<div class="item"><div><b>${esc(h.nombre)}</b><small>${fmtF(h.fecha)} · ${h.dist} km · ${fmtT(h.tiempo)}</small></div><div class="acts"><button class="mini del" data-delh="${h.id}">✕</button></div></div>`).join(''):'<div class="empty">No hay carreras en este periodo</div>';
+  $('h-lista').innerHTML=l.length?l.map(h=>`<div class="item"><div><b>${esc(h.nombre)}</b><small>${fmtF(h.fecha)} · ${h.dist} km · ${fmtT(h.tiempo)}</small></div><div class="acts">${catDist(h.dist)&&h.tiempo?`<button class="mini ok" data-rec="${h.id}">${Object.values(recs).some(r=>r&&r.rid===h.id)?'🏆 Récord':'🏆 Añadir récord'}</button>`:''}<button class="mini del" data-delh="${h.id}">✕</button></div></div>`).join(''):'<div class="empty">No hay carreras en este periodo</div>';
 }
 document.addEventListener('click',e=>{
   const t=e.target;
   if(t.dataset.delc&&confirm('¿Borrar carrera?'))del('proximas',t.dataset.delc);
   if(t.dataset.deli&&confirm('¿Borrar inscripción?'))del('inscripciones',t.dataset.deli);
+  if(t.dataset.rec){
+    const h=hechas.find(x=>x.id===t.dataset.rec);if(!h)return;
+    const k=catDist(h.dist),n=DIST.find(d=>d[0]===k)[1],a=recs[k]||{};
+    if(a.rid===h.id){alert('Esta carrera ya es tu récord de '+n);return}
+    const msg=a.t&&a.t<h.tiempo?`Tu récord actual de ${n} es más rápido (${fmtT(a.t)}). ¿Cambiarlo igualmente por ${fmtT(h.tiempo)}?`:`¿Poner ${fmtT(h.tiempo)} como récord de ${n}?`;
+    if(confirm(msg))setDoc(ref('datos','records'),{...recs,id:'records',[k]:{t:h.tiempo,rid:h.id}}).catch(e=>alert('No se pudo guardar: '+e.code));
+  }
   if(t.dataset.delh&&confirm('¿Borrar carrera hecha?'))del('hechas',t.dataset.delh);
   if(t.dataset.hecha){
     const c=proximas.find(x=>x.id===t.dataset.hecha);if(!c)return;
