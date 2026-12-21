@@ -47,6 +47,15 @@ input,select{width:100%;padding:11px;border:1px solid var(--br);border-radius:10
 textarea{width:100%;padding:11px;border:1px solid var(--br);border-radius:10px;font-size:1rem;font-family:inherit;background:#fff;color:var(--tx);resize:vertical}
 .rec{padding:12px 0;border-top:1px solid var(--br)}.rec:first-of-type{border-top:0}
 .rec>b{display:block;color:var(--or);margin-bottom:6px}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.cal-h b{text-transform:capitalize;font-size:1.05rem}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-g .dn{font-size:.72rem;color:var(--mut);padding:4px 0}
+.cal-g .d{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:.95rem;border:1px solid transparent}
+.cal-g .d.hoy{border-color:var(--tx)}
+.cal-g .d.p{background:var(--or);color:#fff;font-weight:700}
+.cal-g .d.h{background:var(--bl);color:#fff;font-weight:700}
+.cal-g .d.p.h{background:linear-gradient(135deg,var(--or) 50%,var(--bl) 50%)}
+.cal-leg{display:flex;gap:14px;margin-top:12px;font-size:.8rem;color:var(--mut)}.cal-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .ok-msg{color:var(--mut);font-size:.8rem;text-align:right;min-height:1em;margin-top:6px}
 #login{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;align-items:center;justify-content:center;padding:20px}#login.on{display:flex}#login .card{width:100%;max-width:380px}
 </style>
@@ -58,6 +67,7 @@ textarea{width:100%;padding:11px;border:1px solid var(--br);border-radius:10px;f
   <div class="logo"><img src="icon-192.png" alt=""><span>Deportes</span></div>
   <a href="#carreras" data-s="carreras">🏁 Carreras</a>
   <a href="#hechas" data-s="hechas">✅ Carreras hechas</a>
+  <a href="#calendario" data-s="calendario">📅 Calendario</a>
   <a href="#inscripciones" data-s="inscripciones">📝 Inscripciones futuras</a>
   <a href="#records" data-s="records">🏆 Récords</a>
   <a href="#propositos" data-s="propositos">🎯 Propósitos del año</a>
@@ -97,6 +107,15 @@ textarea{width:100%;padding:11px;border:1px solid var(--br);border-radius:10px;f
     <div id="h-lista"></div>
   </div>
 </section>
+<section id="calendario">
+  <div class="card">
+    <div class="cal-h"><button class="mini" id="cal-prev">‹</button><b id="cal-t"></b><button class="mini" id="cal-next">›</button></div>
+    <div class="cal-g" id="cal-g"></div>
+    <div class="cal-leg"><span><i style="background:var(--or)"></i>Próxima</span><span><i style="background:var(--bl)"></i>Hecha</span></div>
+  </div>
+  <div class="card" id="cal-det" style="display:none"></div>
+</section>
+
 <section id="inscripciones">
   <div class="card">
     <h2>Añadir inscripción futura</h2>
@@ -216,7 +235,7 @@ const nav=$('nav'),ov=$('overlay');
 function menu(o){nav.classList.toggle('on',o);ov.classList.toggle('on',o)}
 $('menu').onclick=()=>menu(true);ov.onclick=()=>menu(false);
 function show(s){
-  const T={carreras:'Carreras',hechas:'Carreras hechas',inscripciones:'Inscripciones futuras',records:'Récords',propositos:'Propósitos del año'};
+  const T={calendario:'Calendario',carreras:'Carreras',hechas:'Carreras hechas',inscripciones:'Inscripciones futuras',records:'Récords',propositos:'Propósitos del año'};
   if(!T[s])s='carreras';
   document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id===s));
   document.querySelectorAll('nav a[data-s]').forEach(a=>a.classList.toggle('act',a.dataset.s===s));
@@ -242,11 +261,27 @@ $('h-add').onclick=()=>{
   put('hechas',{id:uid(),nombre,fecha,dist:+$('h-dist').value||0,tiempo:secs('h-h','h-m','h-s')});
   ['h-nombre','h-fecha','h-dist','h-h','h-m','h-s'].forEach(i=>$(i).value='');
 };
-function renderC(){
+let calM=new Date();calM.setDate(1);let calSel='';
+function renderCal(){
+  const y=calM.getFullYear(),m=calM.getMonth(),pad=n=>String(n).padStart(2,'0'),key=d=>`${y}-${pad(m+1)}-${pad(d)}`;
+  $('cal-t').textContent=calM.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  const P=new Set(proximas.map(c=>c.fecha)),H=new Set(hechas.map(c=>c.fecha));
+  const off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),t=new Date(),hoy=`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+  let h=['L','M','X','J','V','S','D'].map(x=>`<div class="dn">${x}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let d=1;d<=n;d++){const k=key(d);h+=`<div class="d${P.has(k)?' p':''}${H.has(k)?' h':''}${k===hoy?' hoy':''}" data-day="${k}">${d}</div>`}
+  $('cal-g').innerHTML=h;
+  const det=$('cal-det'),l=[...proximas.filter(c=>c.fecha===calSel).map(c=>['🟠',c]),...hechas.filter(c=>c.fecha===calSel).map(c=>['🔵',c])];
+  det.style.display=l.length?'block':'none';
+  det.innerHTML=l.map(([i,c])=>`<div><b>${i} ${esc(c.nombre)}</b><small style="display:block;color:var(--mut)">${fmtF(c.fecha)} · ${c.dist} km</small></div>`).join('');
+}
+$('cal-prev').onclick=()=>{calM.setMonth(calM.getMonth()-1);renderCal()};
+$('cal-next').onclick=()=>{calM.setMonth(calM.getMonth()+1);renderCal()};
+$('cal-g').onclick=e=>{const d=e.target.dataset.day;if(d){calSel=d;renderCal()}};
+function renderC(){renderCal();
   const l=[...proximas].sort((a,b)=>(a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||'')));
   $('c-lista').innerHTML=l.length?l.map(c=>`<div class="item"><div><b>${esc(c.nombre)}</b><small>${fmtF(c.fecha)}${c.hora?' · '+c.hora:''} · ${c.dist} km${c.lugar?' · '+esc(c.lugar):''}</small></div><div class="acts"><button class="mini ok" data-hecha="${c.id}">Hecha</button><button class="mini del" data-delc="${c.id}">✕</button></div></div>`).join(''):'<div class="empty">Aún no hay carreras</div>';
 }
-function renderH(){
+function renderH(){renderCal();
   const per=$('f-per').value,y=new Date().getFullYear();
   let l=hechas.filter(h=>{
     if(per==='ant')return h.fecha.startsWith(String(y-1));
